@@ -1,17 +1,4 @@
--- Smurfs Scripts | Local game selector
--- Bundled scripts from this project. Select a game, then run a script.
-if not game:IsLoaded() then game.Loaded:Wait() end
-local Players=game:GetService("Players")
-local UIS=game:GetService("UserInputService")
-local player=Players.LocalPlayer
-while not player do task.wait(); player=Players.LocalPlayer end
-local pg=player:WaitForChild("PlayerGui",20)
-if not pg then return end
-local old=pg:FindFirstChild("SmurfsScriptsLauncher")
-if old then old:Destroy() end
-local catalog={
-    {name="Tower Heroes",universe=1531130248,place=4646477729,scripts={
-        {name="Tower Heroes Hub",source=[====================[-- Tower Heroes Hub | Decks and settings
+-- Tower Heroes Hub | Decks and settings
 -- File storage is optional. Without it, settings and decks last for this session.
 if not game:IsLoaded() then game.Loaded:Wait() end
 if game.GameId ~= 1531130248 then return end
@@ -189,7 +176,7 @@ local function resize()
         local small=touch and v.X/v.Y<1.45
         local changed=small~=compact
         compact=small
-        scale.Scale=small and math.max(.25,math.min(2,(v.X*.96)/496,(v.Y*.90)/582))
+        scale.Scale=small and math.max(.25,math.min(2,(v.X*.96)/496,(v.Y*.90)/620))
             or (touch and math.max(.25,math.min(2,(v.X*.96)/680,(v.Y*.90)/462)))
             or math.max(.25,math.min(2,(v.X*.60)/680,(v.Y*.76)/462))
         if changed and layout then
@@ -230,6 +217,7 @@ local navMaterials=button(sidebar,"Materials",9,180,156,26,"card")
 local navCrafting=button(sidebar,"Crafting",9,210,156,26,"card")
 local navScripts=button(sidebar,"Smurfs Scripts",9,219,156,26,"card")
 local navCredits=button(sidebar,"Credits",9,246,156,23,"card")
+local navStats=button(sidebar,"Player Stats",9,184,156,20,"card")
 local savedLabel=label(sidebar,"SAVED DECKS",10,249,122,22,10,dim,true)
 local add=button(sidebar,"+",135,249,29,25,"accent")
 local deckSearch=textbox(sidebar,"Find deck",9,252,156,29)
@@ -244,6 +232,7 @@ local craftingPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparenc
 local materialsPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
 local scriptsPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
 local creditsPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
+local statsPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
 label(mapsPage,"Maps",14,8,300,28,21,ink,true)
 local mapSearch=textbox(mapsPage,"Search maps",14,41,444,31)
 local mapList=scroll(mapsPage,14,82,211,303)
@@ -307,7 +296,7 @@ local function place(o,x,y,w,h)
 end
 layout=function()
     local width=compact and 496 or 680
-    local height=compact and 582 or 462
+    local height=compact and 620 or 462
     root.Size=UDim2.fromOffset(minimized and 250 or width,minimized and 49 or height)
     header.Size=UDim2.fromOffset(minimized and 250 or width,49)
     place(minimize,minimized and 196 or width-60,9,43,30)
@@ -319,26 +308,27 @@ layout=function()
     end
     sidebar.Visible=not minimized; main.Visible=not minimized
     if compact then
-        place(sidebar,12,50,472,120); place(main,12,176,472,399)
-        place(navDeck,8,6,88,32); place(navMaps,100,6,88,32)
-        place(navCollection,192,6,88,32); place(navShop,284,6,88,32); place(navGame,376,6,88,32)
-        place(navMaterials,8,42,88,32); place(navCrafting,100,42,88,32)
-        place(navScripts,192,42,88,32); place(navSettings,284,42,88,32); place(navCredits,376,42,88,32)
-        place(add,437,81,29,33)
-        for _,b in ipairs({navDeck,navMaps,navCollection,navShop,navGame,navMaterials,navCrafting,navScripts,navSettings,navCredits}) do b.TextSize=10 end
-        place(deckSearch,9,81,129,33); place(deckList,145,81,285,33)
+        place(sidebar,12,50,472,158); place(main,12,214,472,399)
+        place(navDeck,8,6,110,32); place(navMaps,123,6,110,32)
+        place(navCollection,238,6,110,32); place(navShop,353,6,110,32)
+        place(navGame,8,42,110,32); place(navMaterials,123,42,110,32)
+        place(navCrafting,238,42,110,32); place(navStats,353,42,110,32)
+        place(navScripts,8,78,150,32); place(navSettings,164,78,150,32); place(navCredits,320,78,144,32)
+        place(add,437,119,29,33)
+        for _,b in ipairs({navDeck,navMaps,navCollection,navShop,navGame,navMaterials,navCrafting,navScripts,navSettings,navCredits,navStats}) do b.TextSize=11 end
+        place(deckSearch,9,119,129,33); place(deckList,145,119,285,33)
         savedLabel.Visible=false
         deckList.ScrollingDirection=Enum.ScrollingDirection.X
     else
         place(sidebar,12,50,174,399); place(main,196,50,472,399)
-        place(navDeck,9,30,156,22); place(navMaps,9,54,156,22)
-        place(navCollection,9,78,156,22); place(navShop,9,102,156,22)
-        place(navGame,9,126,156,22); place(navMaterials,9,150,156,22)
-        place(navCrafting,9,174,156,22); place(navScripts,9,198,156,22)
-        place(navSettings,9,222,156,22); place(navCredits,9,246,156,22)
+        place(navDeck,9,30,156,20); place(navMaps,9,52,156,20)
+        place(navCollection,9,74,156,20); place(navShop,9,96,156,20)
+        place(navGame,9,118,156,20); place(navMaterials,9,140,156,20)
+        place(navCrafting,9,162,156,20); place(navStats,9,184,156,20)
+        place(navScripts,9,206,156,20); place(navSettings,9,228,156,20); place(navCredits,9,250,156,20)
         place(add,135,272,29,25); place(savedLabel,10,272,122,22)
         place(deckSearch,9,300,156,29); place(deckList,9,334,156,53)
-        for _,b in ipairs({navDeck,navMaps,navCollection,navShop,navGame,navMaterials,navCrafting,navScripts,navSettings,navCredits}) do b.TextSize=12 end
+        for _,b in ipairs({navDeck,navMaps,navCollection,navShop,navGame,navMaterials,navCrafting,navScripts,navSettings,navCredits,navStats}) do b.TextSize=12 end
         savedLabel.Visible=true
         deckList.ScrollingDirection=Enum.ScrollingDirection.Y
     end
@@ -404,7 +394,7 @@ end)
 for n,b in pairs(themeButtons) do
     on(b.Activated,function() settings.theme=n; recolor(); saveSettings() end)
 end
-local openMaps,openCollection,openShop,openMaterials,openCrafting,openMaterialSearch,closeRewards
+local openMaps,openCollection,openShop,openMaterials,openCrafting,openMaterialSearch,closeRewards,openStats
 local function page(which)
     deckPage.Visible=which=="Decks"
     settingsPage.Visible=which=="Settings"
@@ -418,6 +408,8 @@ local function page(which)
     materialsPage.Visible=which=="Materials"
     scriptsPage.Visible=which=="Scripts"
     creditsPage.Visible=which=="Credits"
+    statsPage.Visible=which=="Stats"
+    skin(navStats,"BackgroundColor3",which=="Stats" and "accent" or "card")
     skin(navCredits,"BackgroundColor3",which=="Credits" and "accent" or "card")
     skin(navScripts,"BackgroundColor3",which=="Scripts" and "accent" or "card")
     skin(navMaterials,"BackgroundColor3",which=="Materials" and "accent" or "card")
@@ -433,6 +425,7 @@ local function page(which)
     if which=="Shop" and openShop then openShop() end
     if which=="Materials" and openMaterials then openMaterials() end
     if which=="Crafting" and openCrafting then openCrafting() end
+    if which=="Stats" and openStats then openStats() end
 end
 on(navDeck.Activated,function() page("Decks") end)
 on(navMaps.Activated,function() page("Maps") end)
@@ -444,12 +437,14 @@ on(navMaterials.Activated,function() page("Materials") end)
 on(navCrafting.Activated,function() page("Crafting") end)
 on(navScripts.Activated,function() page("Scripts") end)
 on(navCredits.Activated,function() page("Credits") end)
+on(navStats.Activated,function() page("Stats") end)
 on(coinChip.Activated,function() page("Shop") end)
 on(eventChip.Activated,function() page("Shop") end)
 page("Decks")
 -- The catalog includes the hub loader and the bundled standalone scripts.
 do
-    label(scriptsPage,"Smurfs Scripts",14,8,430,28,21,ink,true)
+    label(scriptsPage,"Smurfs Scripts",14,8,310,28,21,ink,true)
+    local requestButton=button(scriptsPage,"Request",345,8,113,28,"card")
     local search=textbox(scriptsPage,"Search games or scripts",14,42,444,31)
     local catalogList=scroll(scriptsPage,14,82,444,278)
     local catalogStatus=label(scriptsPage,"",14,369,444,22,11,dim,false)
@@ -491,6 +486,32 @@ do
     end
     on(search:GetPropertyChangedSignal("Text"),showCatalog)
     showCatalog()
+    local requestPanel=frame(scriptsPage,0,0,472,399,"panel")
+    requestPanel.Active=true; requestPanel.Visible=false
+    label(requestPanel,"Request a game script",14,8,320,28,19,ink,true)
+    local back=button(requestPanel,"Back",383,8,75,28,"card")
+    label(requestPanel,"Game name",14,48,430,20,12,dim,true)
+    local gameName=textbox(requestPanel,"e.g. Tower Heroes",14,71,444,32)
+    label(requestPanel,"What should the script do?",14,112,430,20,12,dim,true)
+    local details=textbox(requestPanel,"Describe the features",14,135,444,92)
+    details.MultiLine=true; details.TextWrapped=true; details.TextYAlignment=Enum.TextYAlignment.Top
+    local prepare=button(requestPanel,"Prepare GitHub request",14,238,444,34,"accent")
+    local link=textbox(requestPanel,"Request link appears here",14,280,444,32)
+    local status=label(requestPanel,"Submit the request on GitHub after copying the link.",14,320,444,58,12,dim,false)
+    status.TextWrapped=true; status.TextYAlignment=Enum.TextYAlignment.Top
+    on(requestButton.Activated,function() requestPanel.Visible=true end)
+    on(back.Activated,function() requestPanel.Visible=false end)
+    on(prepare.Activated,function()
+        local gameTitle=gameName.Text:match("^%s*(.-)%s*$"):sub(1,80)
+        if gameTitle=="" then status.Text="Enter a game name first."; return end
+        local body="Game: "..gameTitle.."\n\nRequested features:\n"..details.Text:sub(1,500)
+        local url="https://github.com/TowerHeroesHub/Scripts/issues/new?title="..
+            Http:UrlEncode("Game request: "..gameTitle).."&body="..Http:UrlEncode(body)
+        link.Text=url
+        local copied=type(setclipboard)=="function" and pcall(setclipboard,url)
+        status.Text=copied and "Link copied. Open it in your browser and submit on GitHub."
+            or "Select and copy the link, then submit it on GitHub."
+    end)
 end
 
 do
@@ -1154,6 +1175,124 @@ on(collectionSearch:GetPropertyChangedSignal("Text"),function()
         if gui.Parent and v==searchVersion and collectionPage.Visible then resultIndex=1; drawCollection() end
     end)
 end)
+end
+
+-- Player statistics use replicated ownership and progress data.
+do
+    label(statsPage,"Player Stats",14,8,300,28,21,ink,true)
+    local refresh=button(statsPage,"Refresh",365,8,93,28,"card")
+    local cards={}
+    for i,name in ipairs({"Enemy defeats","Badges (known)","Modifiers","Towers","Skins","Maps completed"}) do
+        local x=((i-1)%2)*227+14
+        local y=43+math.floor((i-1)/2)*47
+        local card=frame(statsPage,x,y,217,41,"card")
+        label(card,name,8,2,200,17,11,dim,true)
+        cards[name]=label(card,"Loading…",8,18,200,21,14,ink,true)
+    end
+    label(statsPage,"Map completions by difficulty",14,188,444,22,13,ink,true)
+    local mapList=scroll(statsPage,14,214,444,171)
+    local status=label(statsPage,"",14,385,444,13,10,dim,false)
+    local loading=false
+    local function count(folder)
+        return folder and #folder:GetChildren() or 0
+    end
+    local function runStats()
+        if loading then return end
+        loading=true; status.Text="Loading game catalogs…"
+        task.spawn(function()
+            local ok,err=pcall(function()
+                local current=child(child(workspace:FindFirstChild("GameStuff"),"Data"),player.Name)
+                assert(current,"Player data unavailable")
+                local progress=child(child(current,"Enemies"),"Progress")
+                local defeats=0
+                if progress then
+                    for _,v in ipairs(progress:GetChildren()) do defeats+=numberValue(v) end
+                end
+                local badges=child(current,"Badges")
+                local badgeIds={}
+                local function addBadge(id)
+                    if type(id)=="number" or (type(id)=="string" and id:match("^%d+$")) then
+                        badgeIds[tostring(id)]=true
+                    elseif type(id)=="table" then
+                        for _,v in pairs(id) do addBadge(v) end
+                    end
+                end
+                if badges then for _,v in ipairs(badges:GetChildren()) do addBadge(v.Name) end end
+                local rows={}
+                local complete,easy,medium,hard=0,0,0,0
+                local totals={Easy=0,Medium=0,Hard=0}
+                local earned={Easy=0,Medium=0,Hard=0}
+                local mods=maps:GetChildren()
+                for i,m in ipairs(mods) do
+                    if m:IsA("ModuleScript") then
+                        local info=moduleTable(m)
+                        if info.Title and info.MapModule and not info.Hidden and not info.Contributor and not info.Random
+                            and type(info.Badge)=="table" then
+                            local flags={}; local hasBadge=false; local won=false
+                            for _,d in ipairs({"Easy","Medium","Hard"}) do
+                                local id=info.Badge[d]
+                                if id then
+                                    hasBadge=true; addBadge(id); totals[d]+=1
+                                    local got=badges and badges:FindFirstChild(tostring(id))~=nil
+                                    flags[d]=got
+                                    if got then earned[d]+=1; won=true end
+                                end
+                            end
+                            if hasBadge then
+                                if won then complete+=1 end
+                                table.insert(rows,{name=info.Title,flags=flags})
+                            end
+                        end
+                    end
+                    if i%8==0 then task.wait() end
+                end
+                local quests=moduleTable(child(child(RS,"ChangeModules"),"Quests"))
+                for _,q in pairs(quests) do if type(q)=="table" then addBadge(q.Badge) end end
+                local badgeTotal=0; for _ in pairs(badgeIds) do badgeTotal+=1 end
+                local modifier=moduleTable(child(child(RS,"ChangeModules"),"ModifierModule"))
+                local modOk,modTotal=pcall(function() return modifier.CountMods() end)
+                local skinIds={}
+                local function addSkins(source)
+                    for _,v in pairs(moduleTable(source)) do
+                        if type(v)=="table" and v.Image and (v.Rarity or 0)<=5 then
+                            local key=imageKey(v.Image)
+                            if key then skinIds[key]=true end
+                        end
+                    end
+                end
+                addSkins(child(child(RS,"ChangeModules"),"Skins"))
+                for i,m in ipairs(towerModules) do
+                    addSkins(child(m,"Skins"))
+                    if i%8==0 then task.wait() end
+                end
+                local skinTotal=0; for _ in pairs(skinIds) do skinTotal+=1 end
+                local function ratio(a,b) return tostring(a).." / "..tostring(math.max(a,b or 0)) end
+                cards["Enemy defeats"].Text=progress and tostring(math.floor(defeats)) or "Unavailable"
+                cards["Badges (known)"].Text=ratio(count(badges),badgeTotal)
+                cards.Modifiers.Text=modOk and type(modTotal)=="number" and ratio(count(child(current,"Mods")),modTotal)
+                    or (count(child(current,"Mods")).." owned")
+                cards.Towers.Text=ratio(count(child(current,"Troops")),#towerModules)
+                cards.Skins.Text=ratio(count(child(current,"Skins")),skinTotal)
+                cards["Maps completed"].Text=ratio(complete,#rows)
+                table.sort(rows,function(a,b) return a.name:lower()<b.name:lower() end)
+                for _,v in ipairs(mapList:GetChildren()) do if v:IsA("GuiObject") then v:Destroy() end end
+                local function flag(f,d) return f[d]==nil and "N/A" or (f[d] and "Done" or "—") end
+                for i,r in ipairs(rows) do
+                    local line=frame(mapList,0,(i-1)*32,435,28,"card")
+                    label(line,r.name,7,2,173,24,12,ink,true)
+                    label(line,"E "..flag(r.flags,"Easy").."  M "..flag(r.flags,"Medium")..
+                        "  H "..flag(r.flags,"Hard"),184,2,247,24,11,dim,false)
+                end
+                mapList.CanvasSize=UDim2.fromOffset(0,#rows*32)
+                status.Text="Easy "..earned.Easy.."/"..totals.Easy.."  •  Medium "..earned.Medium.."/"..totals.Medium..
+                    "  •  Hard "..earned.Hard.."/"..totals.Hard
+            end)
+            if not ok then status.Text="Stats unavailable: "..tostring(err):sub(1,70) end
+            loading=false
+        end)
+    end
+    openStats=runStats
+    on(refresh.Activated,runStats)
 end
 
 -- Purchases use the same crate remote as the game shop. Nothing buys on launch.
@@ -2716,156 +2855,3 @@ end)
 render()
 if workspace:WaitForChild("GameStuff"):FindFirstChild("InElevator") then page("Macro")
 else message("Select a deck or press + to create one") end
-]====================]}
-    }}
-}
-local bg=Color3.fromRGB(24,29,39)
-local panel=Color3.fromRGB(34,42,55)
-local card=Color3.fromRGB(46,57,73)
-local accent=Color3.fromRGB(82,143,240)
-local ink=Color3.fromRGB(237,243,253)
-local dim=Color3.fromRGB(169,184,204)
-local function make(class,props,parent)
-    local o=Instance.new(class)
-    for k,v in pairs(props) do o[k]=v end
-    o.Parent=parent
-    return o
-end
-local function round(o,r) make("UICorner",{CornerRadius=UDim.new(0,r)},o) end
-local gui=make("ScreenGui",{Name="SmurfsScriptsLauncher",ResetOnSpawn=false,IgnoreGuiInset=true},pg)
-local root=make("Frame",{Size=UDim2.fromOffset(520,400),AnchorPoint=Vector2.new(.5,.5),
-    Position=UDim2.fromScale(.5,.5),BackgroundColor3=bg,BorderSizePixel=0,Active=true},gui)
-round(root,14)
-local scale=make("UIScale",{Scale=1},root)
-local camera=workspace.CurrentCamera
-local function resize()
-    camera=workspace.CurrentCamera
-    if camera then
-        local v=camera.ViewportSize
-        scale.Scale=math.max(.2,math.min(1.35,v.X*.95/520,v.Y*.88/400))
-    end
-end
-resize()
-local function label(parent,text,x,y,w,h,size,col,bold)
-    return make("TextLabel",{BackgroundTransparency=1,Text=text,Position=UDim2.fromOffset(x,y),
-        Size=UDim2.fromOffset(w,h),TextSize=size,TextColor3=col,TextTruncate=Enum.TextTruncate.AtEnd,
-        Font=bold and Enum.Font.GothamBold or Enum.Font.Gotham,
-        TextXAlignment=Enum.TextXAlignment.Left},parent)
-end
-local function button(parent,text,x,y,w,h,col)
-    local b=make("TextButton",{Text=text,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),
-        BackgroundColor3=col or card,BorderSizePixel=0,TextColor3=ink,TextSize=13,
-        Font=Enum.Font.GothamBold},parent)
-    round(b,8)
-    return b
-end
-local header=make("Frame",{Size=UDim2.fromOffset(520,48),BackgroundTransparency=1,Active=true},root)
-label(header,"Smurfs Scripts",16,6,310,35,21,ink,true)
-local minimize=button(header,"−",422,9,40,30)
-local close=button(header,"×",470,9,34,30)
-local body=make("Frame",{Position=UDim2.fromOffset(0,48),Size=UDim2.fromOffset(520,352),
-    BackgroundTransparency=1},root)
-local back=button(body,"Back",16,8,64,28)
-back.Visible=false
-local search=make("TextBox",{Position=UDim2.fromOffset(16,8),Size=UDim2.fromOffset(488,30),
-    BackgroundColor3=panel,BorderSizePixel=0,Text="",PlaceholderText="Search games",
-    TextColor3=ink,PlaceholderColor3=dim,ClearTextOnFocus=false,TextSize=14,Font=Enum.Font.Gotham},body)
-round(search,8)
-local area=make("ScrollingFrame",{Position=UDim2.fromOffset(16,46),Size=UDim2.fromOffset(488,260),
-    BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,CanvasSize=UDim2.new()},body)
-local status=label(body,"Choose a game",16,315,488,27,12,dim,false)
-local selected=nil
-local function clear()
-    for _,o in ipairs(area:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end
-    area.CanvasPosition=Vector2.zero
-end
-local function runScript(gameEntry,scriptEntry)
-    if game.GameId~=gameEntry.universe then
-        status.Text="Join "..gameEntry.name.." before running this script."; return
-    end
-    if gameEntry.universe==994732206 and not workspace:FindFirstChild("SeaBeasts") then
-        status.Text="This script requires Blox Fruits Third Sea."; return
-    end
-    if type(loadstring)~="function" then status.Text="This executor has no loadstring."; return end
-    local fn,err=loadstring(scriptEntry.source,scriptEntry.name)
-    if not fn then status.Text="Compile failed: "..tostring(err):sub(1,75); return end
-    status.Text="Starting "..scriptEntry.name.."..."
-    body.Visible=false
-    task.spawn(function()
-        local ok,result=pcall(fn)
-        if ok then gui:Destroy()
-        elseif gui.Parent then
-            body.Visible=true
-            status.Text="Script failed: "..tostring(result):sub(1,75)
-        end
-    end)
-end
-local function draw()
-    clear()
-    back.Visible=selected~=nil
-    search.Visible=selected==nil
-    if selected then
-        back.Text="Back"
-        for i,s in ipairs(selected.scripts) do
-            local row=make("Frame",{Position=UDim2.fromOffset(0,(i-1)*58),Size=UDim2.fromOffset(480,50),
-                BackgroundColor3=panel,BorderSizePixel=0},area)
-            round(row,9)
-            label(row,s.name,12,7,310,34,15,ink,true)
-            local run=button(row,"Run",384,9,84,32,accent)
-            run.Activated:Connect(function() runScript(selected,s) end)
-        end
-        area.CanvasSize=UDim2.fromOffset(0,#selected.scripts*58)
-        status.Text=selected.name.."  •  Select a script"
-    else
-        local count=0
-        for _,g in ipairs(catalog) do
-            if g.name:lower():find(search.Text:lower(),1,true) then
-                local item=make("Frame",{Position=UDim2.fromOffset((count%2)*244,math.floor(count/2)*186),
-                    Size=UDim2.fromOffset(236,178),BackgroundColor3=panel,BorderSizePixel=0},area)
-                round(item,10)
-                local pic=make("ImageLabel",{Position=UDim2.fromOffset(8,8),Size=UDim2.fromOffset(220,122),
-                    BackgroundColor3=card,BorderSizePixel=0,ScaleType=Enum.ScaleType.Crop,
-                    Image="rbxthumb://type=GameThumbnail&id="..g.place.."&w=384&h=216"},item)
-                round(pic,7)
-                label(item,g.name,10,133,155,34,15,ink,true)
-                local open=button(item,"View",170,137,56,29,accent)
-                open.Activated:Connect(function() selected=g; draw() end)
-                count+=1
-            end
-        end
-        area.CanvasSize=UDim2.fromOffset(0,math.ceil(count/2)*186)
-        status.Text=count==0 and "No matching games." or "Choose a game"
-    end
-end
-search:GetPropertyChangedSignal("Text"):Connect(draw)
-back.Activated:Connect(function() selected=nil; draw() end)
-close.Activated:Connect(function() gui:Destroy() end)
-local minimized=false
-minimize.Activated:Connect(function()
-    minimized=not minimized
-    body.Visible=not minimized
-    root.Size=UDim2.fromOffset(520,minimized and 48 or 400)
-    minimize.Text=minimized and "+" or "−"
-end)
-local dragging,startPos,center
-header.InputBegan:Connect(function(e)
-    if e.UserInputType==Enum.UserInputType.MouseButton1 or e.UserInputType==Enum.UserInputType.Touch then
-        dragging=true; startPos=e.Position; center=root.AbsolutePosition+root.AbsoluteSize/2
-    end
-end)
-local connections={}
-table.insert(connections,UIS.InputChanged:Connect(function(e)
-    if dragging and (e.UserInputType==Enum.UserInputType.MouseMovement or e.UserInputType==Enum.UserInputType.Touch) then
-        local v=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
-        if v then
-            local p=center+Vector2.new(e.Position.X-startPos.X,e.Position.Y-startPos.Y)
-            root.Position=UDim2.fromScale(math.clamp(p.X/v.X,.08,.92),math.clamp(p.Y/v.Y,.06,.94))
-        end
-    end
-end))
-table.insert(connections,UIS.InputEnded:Connect(function(e)
-    if e.UserInputType==Enum.UserInputType.MouseButton1 or e.UserInputType==Enum.UserInputType.Touch then dragging=false end
-end))
-table.insert(connections,game:GetService("RunService").Heartbeat:Connect(resize))
-gui.Destroying:Connect(function() for _,c in ipairs(connections) do c:Disconnect() end end)
-draw()
