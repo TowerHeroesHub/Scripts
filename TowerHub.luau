@@ -1,4 +1,17 @@
--- Tower Heroes Hub | Decks and settings
+-- Smurfs Scripts | Local game selector
+-- Bundled scripts from this project. Select a game, then run a script.
+if not game:IsLoaded() then game.Loaded:Wait() end
+local Players=game:GetService("Players")
+local UIS=game:GetService("UserInputService")
+local player=Players.LocalPlayer
+while not player do task.wait(); player=Players.LocalPlayer end
+local pg=player:WaitForChild("PlayerGui",20)
+if not pg then return end
+local old=pg:FindFirstChild("SmurfsScriptsLauncher")
+if old then old:Destroy() end
+local catalog={
+    {name="Tower Heroes",universe=1531130248,place=4646477729,scripts={
+        {name="Tower Heroes Hub",source=[====================[-- Tower Heroes Hub | Decks and settings
 -- File storage is optional. Without it, settings and decks last for this session.
 if not game:IsLoaded() then game.Loaded:Wait() end
 if game.GameId ~= 1531130248 then return end
@@ -43,6 +56,8 @@ if not data or not troops or not modules or not events or not maps then
 end
 local previous=pg:FindFirstChild("TowerHub")
 if previous then previous:Destroy() end
+local oldPrompt=pg:FindFirstChild("TowerHubFollowPrompt")
+if oldPrompt then oldPrompt:Destroy() end
 local legacy=pg:FindFirstChild("TowerDecks")
 if legacy then legacy:Destroy() end
 local equipRemote=events:FindFirstChild("EquipTroop")
@@ -58,14 +73,14 @@ local function readJSON(path)
         return nil
     end)
     if ok and type(v)=="table" then return v end
-    return memoryFiles[path] or {}
+    return {}
 end
 local function saveJSON(path,value)
     memoryFiles[path]=value
-    if not fileWritable then return false end
-    local ok=pcall(function() writefile(path,Http:JSONEncode(value)) end)
-    return ok
+    if not fileWritable then return true end
+    return pcall(function() writefile(path,Http:JSONEncode(value)) end)
 end
+
 local themes={
     Slate={bg={24,29,39},panel={33,40,53},card={44,53,69},accent={105,167,255}},
     Violet={bg={28,22,42},panel={40,30,59},card={56,42,78},accent={174,130,255}},
@@ -76,7 +91,11 @@ local themes={
 local saved=readJSON(settingsFile)
 local settings={
     autoSkipWave=saved.autoSkipWave==true,
+    autoPickupMaterials=saved.autoPickupMaterials==true,
     autoReady=saved.autoReady==true,
+    alwaysRunMacro=saved.alwaysRunMacro==true,
+    autoMacroName=type(saved.autoMacroName)=="string" and saved.autoMacroName or "",
+    pendingReplay=saved.pendingReplay==true,
     fastUpgrades=saved.fastUpgrades~=false,
     endMode=({Off=true,Lobby=true,Replay=true})[saved.endMode] and saved.endMode or "Off",
     replayDifficulty=({Easy=true,Medium=true,Hard=true})[saved.replayDifficulty] and saved.replayDifficulty or "Easy",
@@ -151,6 +170,7 @@ local function scroll(parent,x,y,w,h)
         BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,
         ScrollBarImageColor3=dim,CanvasSize=UDim2.new()},parent)
 end
+
 local gui=make("ScreenGui",{Name="TowerHub",ResetOnSpawn=false,IgnoreGuiInset=true,
     ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
 local root=make("Frame",{Size=UDim2.fromOffset(680,462),AnchorPoint=Vector2.new(.5,.5),
@@ -204,10 +224,12 @@ local navDeck=button(sidebar,"Decks",9,32,156,34,"accent")
 local navMaps=button(sidebar,"Maps",9,71,156,34,"card")
 local navCollection=button(sidebar,"Collection",9,110,156,32,"card")
 local navShop=button(sidebar,"Shop",9,146,156,32,"card")
-local navGame=button(sidebar,"Game",9,176,156,32,"card")
+local navGame=button(sidebar,"Macro",9,176,156,32,"card")
 local navSettings=button(sidebar,"Settings",9,212,156,32,"card")
 local navMaterials=button(sidebar,"Materials",9,180,156,26,"card")
 local navCrafting=button(sidebar,"Crafting",9,210,156,26,"card")
+local navScripts=button(sidebar,"Smurfs Scripts",9,219,156,26,"card")
+local navCredits=button(sidebar,"Credits",9,246,156,23,"card")
 local savedLabel=label(sidebar,"SAVED DECKS",10,249,122,22,10,dim,true)
 local add=button(sidebar,"+",135,249,29,25,"accent")
 local deckSearch=textbox(sidebar,"Find deck",9,252,156,29)
@@ -220,6 +242,8 @@ local shopPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,
 local gamePage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
 local craftingPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
 local materialsPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
+local scriptsPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
+local creditsPage=make("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false},main)
 label(mapsPage,"Maps",14,8,300,28,21,ink,true)
 local mapSearch=textbox(mapsPage,"Search maps",14,41,444,31)
 local mapList=scroll(mapsPage,14,82,211,303)
@@ -239,6 +263,7 @@ local autoStart=button(mapDetail,"Auto start",0,225,223,34,"accent")
 local mapStatus=label(mapDetail,"",0,261,223,40,11,dim,false)
 mapStatus.TextWrapped=true
 local title=label(deckPage,"Decks",14,8,430,28,21,ink,true)
+local favorite=button(deckPage,"Favorite",309,8,149,28,"card")
 local nameBox=textbox(deckPage,"Deck name",14,42,444,31)
 nameBox.TextEditable=false
 local slotsFrame=make("Frame",{Position=UDim2.fromOffset(14,81),Size=UDim2.fromOffset(444,246),
@@ -273,7 +298,7 @@ settingsNote.TextYAlignment=Enum.TextYAlignment.Top
 local function settingsText()
     anti.Text="Anti AFK     •     "..(settings.antiAfk and "ON" or "OFF")
     fastUpgrades.Text="Fast macro upgrades     •     "..(settings.fastUpgrades and "ON" or "OFF")
-    settingsNote.Text="Fast upgrades spend available mana as soon as earlier recorded actions finish. Turn it off to use recorded upgrade timing."..((fileReadable and fileWritable) and "" or "\nFile storage unavailable. Decks and settings last for this session.")
+    settingsNote.Text="Fast upgrades spend mana as soon as earlier recorded actions finish."..((fileReadable and fileWritable) and "" or "\nFile storage unavailable. Decks and settings last for this session.")
 end
 settingsText()
 local minimized=settings.minimized
@@ -295,24 +320,25 @@ layout=function()
     sidebar.Visible=not minimized; main.Visible=not minimized
     if compact then
         place(sidebar,12,50,472,120); place(main,12,176,472,399)
-        place(navDeck,8,6,110,32); place(navMaps,123,6,110,32)
-        place(navCollection,238,6,110,32); place(navShop,353,6,110,32)
-        place(navGame,8,42,110,32); place(navMaterials,123,42,110,32)
-        place(navCrafting,238,42,110,32); place(navSettings,353,42,110,32)
+        place(navDeck,8,6,88,32); place(navMaps,100,6,88,32)
+        place(navCollection,192,6,88,32); place(navShop,284,6,88,32); place(navGame,376,6,88,32)
+        place(navMaterials,8,42,88,32); place(navCrafting,100,42,88,32)
+        place(navScripts,192,42,88,32); place(navSettings,284,42,88,32); place(navCredits,376,42,88,32)
         place(add,437,81,29,33)
-        for _,b in ipairs({navDeck,navMaps,navCollection,navShop,navGame,navMaterials,navCrafting,navSettings}) do b.TextSize=10 end
+        for _,b in ipairs({navDeck,navMaps,navCollection,navShop,navGame,navMaterials,navCrafting,navScripts,navSettings,navCredits}) do b.TextSize=10 end
         place(deckSearch,9,81,129,33); place(deckList,145,81,285,33)
         savedLabel.Visible=false
         deckList.ScrollingDirection=Enum.ScrollingDirection.X
     else
         place(sidebar,12,50,174,399); place(main,196,50,472,399)
-        place(navDeck,9,30,156,26); place(navMaps,9,60,156,26)
-        place(navCollection,9,90,156,26); place(navShop,9,120,156,26)
-        place(navGame,9,150,156,26); place(navMaterials,9,180,156,26)
-        place(navCrafting,9,210,156,26); place(navSettings,9,240,156,26)
+        place(navDeck,9,30,156,22); place(navMaps,9,54,156,22)
+        place(navCollection,9,78,156,22); place(navShop,9,102,156,22)
+        place(navGame,9,126,156,22); place(navMaterials,9,150,156,22)
+        place(navCrafting,9,174,156,22); place(navScripts,9,198,156,22)
+        place(navSettings,9,222,156,22); place(navCredits,9,246,156,22)
         place(add,135,272,29,25); place(savedLabel,10,272,122,22)
         place(deckSearch,9,300,156,29); place(deckList,9,334,156,53)
-        for _,b in ipairs({navDeck,navMaps,navCollection,navShop,navGame,navMaterials,navCrafting,navSettings}) do b.TextSize=13 end
+        for _,b in ipairs({navDeck,navMaps,navCollection,navShop,navGame,navMaterials,navCrafting,navScripts,navSettings,navCredits}) do b.TextSize=12 end
         savedLabel.Visible=true
         deckList.ScrollingDirection=Enum.ScrollingDirection.Y
     end
@@ -385,11 +411,15 @@ local function page(which)
     mapsPage.Visible=which=="Maps"
     collectionPage.Visible=which=="Collection"
     shopPage.Visible=which=="Shop"
-    gamePage.Visible=which=="Game"
+    gamePage.Visible=which=="Macro"
     if which~="Maps" and closeRewards then closeRewards() end
     craftingPage.Visible=which=="Crafting"
     skin(navCrafting,"BackgroundColor3",which=="Crafting" and "accent" or "card")
     materialsPage.Visible=which=="Materials"
+    scriptsPage.Visible=which=="Scripts"
+    creditsPage.Visible=which=="Credits"
+    skin(navCredits,"BackgroundColor3",which=="Credits" and "accent" or "card")
+    skin(navScripts,"BackgroundColor3",which=="Scripts" and "accent" or "card")
     skin(navMaterials,"BackgroundColor3",which=="Materials" and "accent" or "card")
     picker.Visible=false
     skin(navDeck,"BackgroundColor3",which=="Decks" and "accent" or "card")
@@ -397,7 +427,7 @@ local function page(which)
     skin(navSettings,"BackgroundColor3",which=="Settings" and "accent" or "card")
     skin(navCollection,"BackgroundColor3",which=="Collection" and "accent" or "card")
     skin(navShop,"BackgroundColor3",which=="Shop" and "accent" or "card")
-    skin(navGame,"BackgroundColor3",which=="Game" and "accent" or "card")
+    skin(navGame,"BackgroundColor3",which=="Macro" and "accent" or "card")
     if which=="Maps" and openMaps then openMaps() end
     if which=="Collection" and openCollection then openCollection() end
     if which=="Shop" and openShop then openShop() end
@@ -409,12 +439,80 @@ on(navMaps.Activated,function() page("Maps") end)
 on(navSettings.Activated,function() page("Settings") end)
 on(navCollection.Activated,function() page("Collection") end)
 on(navShop.Activated,function() page("Shop") end)
-on(navGame.Activated,function() page("Game") end)
+on(navGame.Activated,function() page("Macro") end)
 on(navMaterials.Activated,function() page("Materials") end)
 on(navCrafting.Activated,function() page("Crafting") end)
+on(navScripts.Activated,function() page("Scripts") end)
+on(navCredits.Activated,function() page("Credits") end)
 on(coinChip.Activated,function() page("Shop") end)
 on(eventChip.Activated,function() page("Shop") end)
 page("Decks")
+-- The catalog includes the hub loader and the bundled standalone scripts.
+do
+    label(scriptsPage,"Smurfs Scripts",14,8,430,28,21,ink,true)
+    local search=textbox(scriptsPage,"Search games or scripts",14,42,444,31)
+    local catalogList=scroll(scriptsPage,14,82,444,278)
+    local catalogStatus=label(scriptsPage,"",14,369,444,22,11,dim,false)
+    local entries={
+        {name="Tower Heroes Hub",game="Tower Heroes",placeId=4646477729,description="Decks, macros, maps and collection",
+            source="loadstring(game:HttpGet('https://raw.githubusercontent.com/TowerHeroesHub/Scripts/refs/heads/main/TowerHub.luau'))()"}
+    }
+    local function showCatalog()
+        for _,o in ipairs(catalogList:GetChildren()) do
+            if o:IsA("GuiObject") then o:Destroy() end
+        end
+        local count=0
+        local query=search.Text:lower()
+        for _,entry in ipairs(entries) do
+            if (entry.game.." "..entry.name.." "..entry.description):lower():find(query,1,true) then
+                local col=count%2
+                local row=math.floor(count/2)
+                local card=frame(catalogList,col*218,row*194,211,187,"card")
+                local picture=make("ImageLabel",{Position=UDim2.fromOffset(7,7),Size=UDim2.fromOffset(197,105),
+                    BackgroundColor3=color(themes[settings.theme].bg),BorderSizePixel=0,
+                    ScaleType=Enum.ScaleType.Crop,
+                    Image="rbxthumb://type=GameThumbnail&id="..entry.placeId.."&w=384&h=216"},card)
+                round(picture,7)
+                label(card,entry.game,9,115,193,19,12,dim,true)
+                label(card,entry.name,9,134,193,21,13,ink,true)
+                local copy=button(card,"Copy script",9,157,193,25,"accent")
+                copy.Activated:Connect(function()
+                    if type(setclipboard)~="function" then
+                        catalogStatus.Text="Clipboard unavailable in this executor."; return
+                    end
+                    local ok=pcall(setclipboard,entry.source)
+                    catalogStatus.Text=ok and ("Copied "..entry.name) or "Could not copy the script."
+                end)
+                count+=1
+            end
+        end
+        catalogList.CanvasSize=UDim2.fromOffset(0,math.ceil(count/2)*194)
+        catalogStatus.Text=count.." scripts"
+    end
+    on(search:GetPropertyChangedSignal("Text"),showCatalog)
+    showCatalog()
+end
+
+do
+    label(creditsPage,"Credits",14,8,430,28,21,ink,true)
+    local profile=frame(creditsPage,14,49,444,200,"card")
+    local avatar=make("ImageLabel",{Position=UDim2.fromOffset(12,14),Size=UDim2.fromOffset(112,112),
+        BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,
+        Image="rbxthumb://type=AvatarHeadShot&id=1948512051&w=150&h=150"},profile)
+    round(avatar,10)
+    label(profile,"Hub creator",139,18,290,23,13,dim,true)
+    label(profile,"pro_thebest14",139,43,290,30,19,ink,true)
+    label(profile,"Roblox User ID  •  1948512051",139,77,290,22,12,dim,false)
+    local copyProfile=button(profile,"Copy Roblox profile link",12,139,420,36,"accent")
+    local creditStatus=label(creditsPage,"",14,259,444,25,12,dim,false)
+    copyProfile.Activated:Connect(function()
+        if type(setclipboard)~="function" then
+            creditStatus.Text="Clipboard unavailable. Profile ID: 1948512051"; return
+        end
+        local ok=pcall(setclipboard,"https://www.roblox.com/users/1948512051/profile")
+        creditStatus.Text=ok and "Profile link copied." or "Could not copy the profile link."
+    end)
+end
 
 local function copySlots(src)
     local out={}
@@ -438,7 +536,7 @@ end
 local decks={}
 for _,d in ipairs(readJSON(deckFile)) do
     if type(d)=="table" and type(d.name)=="string" and type(d.slots)=="table" then
-        table.insert(decks,{name=d.name:sub(1,24),slots=copySlots(d.slots)})
+        table.insert(decks,{name=d.name:sub(1,24),slots=copySlots(d.slots),favorite=d.favorite==true})
     end
 end
 if #decks==0 then table.insert(decks,{name="Current loadout",slots=currentSlots()}) end
@@ -482,9 +580,18 @@ local render, populateHeroes
 render=function()
     clear(deckList)
     local count=0
-    for i,d in ipairs(decks) do
+    local order={}
+    for i=1,#decks do table.insert(order,i) end
+    table.sort(order,function(a,b)
+        if (decks[a].favorite==true)~=(decks[b].favorite==true) then
+            return decks[a].favorite==true
+        end
+        return a<b
+    end)
+    for _,i in ipairs(order) do
+        local d=decks[i]
         if d.name:lower():find(deckSearch.Text:lower(),1,true) then
-            local b=button(deckList,d.name,compact and count*133 or 0,compact and 0 or count*34,
+            local b=button(deckList,(d.favorite and "★ " or "")..d.name,compact and count*133 or 0,compact and 0 or count*34,
                 compact and 128 or 151,compact and 32 or 29,i==selected and "accent" or "card")
             count+=1
             b.Activated:Connect(function()
@@ -496,6 +603,8 @@ render=function()
     end
     deckList.CanvasSize=compact and UDim2.fromOffset(count*133,0) or UDim2.fromOffset(0,count*34)
     local d=editing and draft or decks[selected]
+    favorite.Text=not editing and d and d.favorite and "★ Favorited" or "☆ Favorite"
+    skin(favorite,"BackgroundColor3",not editing and d and d.favorite and "accent" or "card")
     nameBox.Text=d and d.name or ""
     nameBox.TextEditable=editing
     clear(slotsFrame)
@@ -556,6 +665,14 @@ on(heroSearch:GetPropertyChangedSignal("Text"),function()
 end)
 on(back.Activated,function() picking=nil; picker.Visible=false; deckPage.Visible=true end)
 on(deckSearch:GetPropertyChangedSignal("Text"),function() render() end)
+on(favorite.Activated,function()
+    if busy or editing or not decks[selected] then return end
+    local d=decks[selected]
+    local old=d.favorite
+    d.favorite=not d.favorite
+    if not saveJSON(deckFile,decks) then d.favorite=old; message("File save failed"); return end
+    render(); message(d.favorite and "Deck favorited" or "Favorite removed")
+end)
 on(nameBox:GetPropertyChangedSignal("Text"),function()
     if editing and draft then draft.name=nameBox.Text:sub(1,24) end
 end)
@@ -575,7 +692,8 @@ on(edit.Activated,function()
         editing=false; draft=nil
         local ok=saveJSON(deckFile,decks); render(); message(ok and "Deck saved" or "File save failed")
     elseif decks[selected] then
-        editing=true; draft={name=decks[selected].name,slots=copySlots(decks[selected].slots)}
+        editing=true; draft={name=decks[selected].name,slots=copySlots(decks[selected].slots),
+            favorite=decks[selected].favorite==true}
         render(); message("Select a slot or rename the deck")
     end
 end)
@@ -1294,14 +1412,19 @@ local function setupGameTab()
     end
     local function inElevator() return value(g,"InElevator",false)==true end
     local function complete() return value(g,"Complete",false)==true end
-    local function active() return not inElevator() and not complete() and value(g,"Wave",0)>0 end
+    local matchStarted=false
+    local function active()
+        if inElevator() or complete() then matchStarted=false; return false end
+        if value(g,"Wave",0)>0 then matchStarted=true end
+        return matchStarted
+    end
     local function remote(name) return events:FindFirstChild(name) end
     local function fire(name,...)
         local r=remote(name)
         if not r or not r:IsA("RemoteEvent") then return false end
         return pcall(function(...) r:FireServer(...) end,...)
     end
-    label(gamePage,"Game",14,8,430,28,21,ink,true)
+    label(gamePage,"Macro",14,8,280,28,21,ink,true)
     local auto=button(gamePage,"",14,41,214,32,"card")
     local ready=button(gamePage,"",237,41,221,32,"card")
     local waveStatus=label(gamePage,"",300,8,158,28,12,dim,false)
@@ -1312,14 +1435,16 @@ local function setupGameTab()
     local help=button(gamePage,"How recording works",14,120,205,30,"card")
     local rename=button(gamePage,"Rename selected",231,120,227,30,"card")
     local name=textbox(gamePage,"Macro name",14,157,444,30)
-    local list=scroll(gamePage,14,195,205,187)
-    local detail=label(gamePage,"Select a saved macro",231,195,227,43,12,dim,false)
+    local list=scroll(gamePage,14,195,205,151)
+    local pickup=button(gamePage,"",14,350,205,28,"card")
+    local detail=label(gamePage,"Select a saved macro",231,195,227,35,12,dim,false)
     detail.TextWrapped=true
-    local run=button(gamePage,"Run selected macro",231,240,227,32,"card")
-    local replay=button(gamePage,"",231,277,227,32,"card")
-    local leave=button(gamePage,"",231,313,227,32,"card")
-    local difficultyButton=button(gamePage,"",231,349,227,29,"card")
-    local note=label(gamePage,"",14,381,444,17,10,dim,false)
+    local run=button(gamePage,"Run selected macro",231,232,227,28,"card")
+    local always=button(gamePage,"",231,263,227,29,"card")
+    local replay=button(gamePage,"",231,296,227,27,"card")
+    local leave=button(gamePage,"",231,327,227,27,"card")
+    local difficultyButton=button(gamePage,"",231,358,227,25,"card")
+    local note=label(gamePage,"",14,385,444,14,10,dim,false)
     local overlay=frame(gamePage,0,0,472,399,"panel")
     overlay.Visible=false
     label(overlay,"Recording guide",14,10,330,28,19,ink,true)
@@ -1360,6 +1485,11 @@ local function setupGameTab()
         end
     end
     local selectedMacro=1
+    if settings.alwaysRunMacro then
+        for i,m in ipairs(macros) do
+            if m.name==settings.autoMacroName then selectedMacro=i; break end
+        end
+    end
     local phase="idle"
     local captured,tracked={},{}
     local started=0
@@ -1386,20 +1516,32 @@ local function setupGameTab()
     local function draw()
         clear(list)
         for i,m in ipairs(macros) do
-            local b=button(list,m.name,0,(i-1)*34,198,30,i==selectedMacro and "accent" or "card")
+            local b=button(list,(settings.alwaysRunMacro and m.name==settings.autoMacroName and "★ " or "")..m.name,
+                0,(i-1)*34,198,30,i==selectedMacro and "accent" or "card")
             b.TextTruncate=Enum.TextTruncate.AtEnd
             b.Activated:Connect(function()
-                selectedMacro=i; name.Text=m.name; deletePending=false; delete.Text="Delete Macro"; draw()
+                selectedMacro=i; name.Text=m.name; deletePending=false; delete.Text="Delete Macro"
+                if settings.alwaysRunMacro then settings.autoMacroName=m.name; saveSettings() end
+                draw()
             end)
         end
         list.CanvasSize=UDim2.fromOffset(0,#macros*34)
         local m=macros[selectedMacro]
         detail.Text=m and (m.name.."\n"..#m.actions.." actions  •  "..tostring(m.difficulty or "?")) or "No saved macros"
+        if settings.alwaysRunMacro and m and m.name==settings.autoMacroName then
+            detail.Text=detail.Text.."  •  Auto"
+        end
         detail.TextYAlignment=Enum.TextYAlignment.Center
         if phase=="recording" or phase=="armed" then record.Text="Stop recording" else record.Text="Record Macro" end
         run.Text=running and "Stop macro" or "Run selected macro"
         auto.Text="Auto skip wave  •  "..(settings.autoSkipWave and "ON" or "OFF")
+        pickup.Text="Auto pick up materials  •  "..(settings.autoPickupMaterials and "ON" or "OFF")
+        pickup.TextSize=11
+        skin(pickup,"BackgroundColor3",settings.autoPickupMaterials and "accent" or "card")
         ready.Text="Auto ready  •  "..(settings.autoReady and "ON" or "OFF")
+        always.Text="Always Run Macro  •  "..(settings.alwaysRunMacro and "ON" or "OFF")
+        always.TextSize=11
+        skin(always,"BackgroundColor3",settings.alwaysRunMacro and "accent" or "card")
         skin(ready,"BackgroundColor3",settings.autoReady and "accent" or "card")
         replay.Text="Auto replay  •  "..(settings.endMode=="Replay" and "ON" or "OFF")
         leave.Text="Auto lobby  •  "..(settings.endMode=="Lobby" and "ON" or "OFF")
@@ -1453,13 +1595,17 @@ local function setupGameTab()
         return typeof(mod)=="Instance" and mod.Name or (mod and tostring(mod) or nil)
     end
     local function inspect(model)
-        if not model:IsA("Model") or not model.PrimaryPart then return nil end
+        if not model:IsA("Model") then return nil end
         local stats=model:FindFirstChild("Stats")
         if not stats or tostring(value(stats,"Owner",""))~=player.Name then return nil end
         local mod=value(stats,"Module",nil)
         if typeof(mod)~="Instance" or not mod:IsA("ModuleScript") or mod.Parent~=modules then return nil end
         local part=model.PrimaryPart
-        local pos=part.Position-part.CFrame.UpVector*(part.Size.Y*.5)
+        local pos=value(stats,"Position",nil)
+        if typeof(pos)~="Vector3" then
+            if not part then return nil end
+            pos=part.Position-part.CFrame.UpVector*(part.Size.Y*.5)
+        end
         return {hero=mod.Name,pos={pos.X,pos.Y,pos.Z},rot=value(stats,"Rotation",0),
             level=value(stats,"Level",1),abilityTick=value(stats,"AbilityTick",nil),model=model}
     end
@@ -1474,17 +1620,68 @@ local function setupGameTab()
         end
         return out
     end
+    -- Only these towers have activatable abilities in the current game.
+    local abilityHeroes={
+        yasuke=true,wizard=true,spectre=true,balloonpal=true,discountdog=true,
+        buzzer=true,quinn=true,slimeking=true,elgoblino=true,lure=true
+    }
+    local function hasAbility(hero)
+        if type(hero)~="string" then return false end
+        return abilityHeroes[hero:lower():gsub("[^%w]","")]==true
+    end
     local function append(kind,t,level)
         if #captured>=5000 then phase="finished"; inform("Recording limit reached. Save the macro."); return end
         table.insert(captured,{t=math.max(0,os.clock()-started),kind=kind,id=t.id,
             hero=t.hero,pos=t.pos,rot=t.rot,level=level})
     end
+    local watches={}
+    local function unwatch(model)
+        local list=watches[model]
+        if list then for _,connection in ipairs(list) do connection:Disconnect() end end
+        watches[model]=nil
+    end
+    local function clearWatches()
+        for model in pairs(watches) do unwatch(model) end
+    end
+    gui.Destroying:Connect(clearWatches)
+    local function updateTracked(t,level,tick)
+        if phase~="recording" then return end
+        if type(level)=="number" and level>t.level then
+            for lvl=t.level+1,level do append("Upgrade",t,lvl) end
+            t.level=level
+        end
+        if hasAbility(t.hero) and type(tick)=="number" and type(t.abilityTick)=="number" and tick>t.abilityTick then
+            append("Ability",t,t.level)
+        end
+        if type(tick)=="number" then t.abilityTick=tick end
+    end
+    local function watchModel(model,t)
+        unwatch(model)
+        local stats=model:FindFirstChild("Stats")
+        if not stats then return end
+        local list={}; watches[model]=list
+        local watched={}
+        local function changed()
+            if tracked[model]~=t then return end
+            updateTracked(t,value(stats,"Level",t.level),value(stats,"AbilityTick",nil))
+        end
+        local function attach(child)
+            if watched[child] or not child:IsA("ValueBase")
+                or (child.Name~="Level" and child.Name~="AbilityTick") then return end
+            watched[child]=true
+            table.insert(list,child:GetPropertyChangedSignal("Value"):Connect(changed))
+        end
+        for _,child in ipairs(stats:GetChildren()) do attach(child) end
+        table.insert(list,stats.ChildAdded:Connect(function(child) attach(child); changed() end))
+    end
     local function beginRecording()
+        clearWatches()
         captured={}; tracked={}; serial=0
         meta={map=mapName(),difficulty=value(g,"Difficulty","Easy")}
         started=os.clock(); phase="recording"
         for model,t in pairs(snapshot()) do
             serial+=1; t.id=serial; t.seen=os.clock(); tracked[model]=t
+            watchModel(model,t)
         end
         inform("Recording your hero actions.")
         draw()
@@ -1498,24 +1695,16 @@ local function setupGameTab()
                 serial+=1; t.id=serial; t.seen=os.clock(); tracked[model]=t
                 append("Place",t,1)
                 for lvl=2,t.level do append("Upgrade",t,lvl) end
+                watchModel(model,t)
             else
                 old.seen=os.clock()
-                if t.abilityTick and old.abilityTick and t.abilityTick>old.abilityTick then
-                    local clock=g:FindFirstChild("GameStartTick")
-                    local norm=value(clock,"NormTick",nil)
-                    if norm and math.abs(norm-t.abilityTick)<5 then append("Ability",old,t.level) end
-                end
-                old.abilityTick=t.abilityTick
-                if t.level>old.level then
-                    for lvl=old.level+1,t.level do append("Upgrade",old,lvl) end
-                    old.level=t.level
-                end
+                updateTracked(old,t.level,t.abilityTick)
             end
         end
         for model,t in pairs(tracked) do
             if not current[model] and os.clock()-t.seen>0.7 then
                 append("Sell",t,t.level)
-                tracked[model]=nil
+                unwatch(model); tracked[model]=nil
             end
         end
     end
@@ -1523,7 +1712,7 @@ local function setupGameTab()
         if not g:FindFirstChild("InElevator") then inform("Record inside a match or elevator."); return end
         if running then inform("Stop the running macro first."); return end
         if phase=="recording" then
-            sample(); phase="finished"; inform("Recording stopped. Press Save Macro.")
+            sample(); phase="finished"; clearWatches(); inform("Recording stopped. Press Save Macro.")
         elseif phase=="armed" then
             phase="finished"; inform("Recording stopped.")
         else
@@ -1534,7 +1723,7 @@ local function setupGameTab()
         draw()
     end)
     on(save.Activated,function()
-        if phase=="recording" then sample(); phase="finished" end
+        if phase=="recording" then sample(); phase="finished"; clearWatches() end
         if phase=="armed" then phase="finished" end
         if phase=="idle" or #captured==0 then inform("Record some actions first."); draw(); return end
         local n=cleanName(name.Text)
@@ -1552,6 +1741,7 @@ local function setupGameTab()
         if not unique(n,selectedMacro) then inform("That name is already used."); return end
         local old=m.name; m.name=n
         if not persist() then m.name=old; inform("Rename failed."); return end
+        if settings.autoMacroName==old then settings.autoMacroName=n; saveSettings() end
         inform("Macro renamed."); draw()
     end)
     on(delete.Activated,function()
@@ -1562,6 +1752,9 @@ local function setupGameTab()
         end
         local removed=table.remove(macros,selectedMacro)
         if not persist() then table.insert(macros,selectedMacro,removed); inform("Delete failed.") end
+        if removed and removed.name==settings.autoMacroName and not table.find(macros,removed) then
+            settings.alwaysRunMacro=false; settings.pendingReplay=false; settings.autoMacroName=""; saveSettings()
+        end
         selectedMacro=math.max(1,math.min(selectedMacro,#macros))
         deletePending=false; delete.Text="Delete Macro"; name.Text=""; draw()
     end)
@@ -1569,180 +1762,208 @@ local function setupGameTab()
         if t.hero~=action.hero or type(action.pos)~="table" then return false end
         local p=t.pos
         local dx,dz=p[1]-action.pos[1],p[3]-action.pos[3]
-        return dx*dx+dz*dz<1.21 and math.abs(p[2]-action.pos[2])<5
+        return dx*dx+dz*dz<6.25 and math.abs(p[2]-action.pos[2])<8
     end
-    on(run.Activated,function()
-        if running then running=false; runToken+=1; inform("Macro stopped."); draw(); return end
-        if phase=="recording" or phase=="armed" then inform("Save or stop recording first."); return end
-        local m=macros[selectedMacro]
-        if not m or not active() then inform("Select a macro during an active match."); return end
+    local function startMacro(m)
+        if running then return false end
+        if phase=="recording" or phase=="armed" then inform("Save or stop recording first."); return false end
+        if not m or not active() then inform("Select a macro during an active match."); return false end
         if not m.map or m.map~=mapName() or m.difficulty~=value(g,"Difficulty","") then
-            inform("Run on the recorded map and difficulty."); return
+            inform("Run on the recorded map and difficulty."); return false
         end
         running=true; runToken+=1; local token=runToken; draw()
         task.spawn(function()
-            local refs={}; local start=os.clock()
+            local refs,states,lastById={},{},{}
+            local start=os.clock()
             local function live()
                 return gui.Parent and running and token==runToken and active()
             end
-            local function progress(i,msg)
-                detail.Text="Action "..i.." / "..#m.actions.."\n"..msg
-                inform(msg)
+            local function nearModel(a,t)
+                return near(t,a)
             end
-            local function mana() return value(data,"ManaGem",0) end
-            local function heroInfo(a)
-                local mod=modules:FindFirstChild(a.hero)
-                if not mod or not mod:IsA("ModuleScript") then return nil,nil end
-                return mod,moduleTable(mod)
-            end
-            local function costAt(info,level,model)
-                local stage=info and info.Stages and info.Stages[level]
-                if not stage or type(stage.Cost)~="number" then return nil end
-                local multiplier=1
-                local stats=model and model:FindFirstChild("Stats")
-                local bonuses=stats and stats:FindFirstChild("BonusFolder")
-                if bonuses then
-                    for _,group in ipairs(bonuses:GetChildren()) do
-                        local c=group:FindFirstChild("Cost")
-                        if c and (c:IsA("NumberValue") or c:IsA("IntValue")) then
-                            multiplier=math.clamp(multiplier*(math.floor(c.Value*1000)/1000),-1000,1000)
-                        end
-                    end
-                end
-                return math.max(0,math.floor(stage.Cost*multiplier))
-            end
-            local function resolve(a,excluded)
+            local function resolve(a,current,excluded)
                 local direct=refs[a.id]
-                if direct and direct.Parent and inspect(direct) then return direct end
+                if direct and current[direct] then return direct,current[direct] end
                 local best,dist=nil,math.huge
-                for model,t in pairs(snapshot()) do
+                for model,t in pairs(current) do
                     local claimed=false
                     for id,other in pairs(refs) do
                         if id~=a.id and other==model then claimed=true; break end
                     end
-                    if not claimed and not (excluded and excluded[model]) and near(t,a) then
+                    if not claimed and not (excluded and excluded[model]) and nearModel(a,t) then
                         local p=t.pos
                         local d=(Vector3.new(p[1],p[2],p[3])-Vector3.new(a.pos[1],a.pos[2],a.pos[3])).Magnitude
                         if d<dist then best,dist=model,d end
                     end
                 end
-                if best then refs[a.id]=best end
-                return best
+                if best then refs[a.id]=best; return best,current[best] end
+                return nil,nil
             end
+            local skippedAbilities=0
+            for i,a in ipairs(m.actions) do
+                local skip=a.kind=="Ability" and not hasAbility(a.hero)
+                local s={action=a,index=i,previous=lastById[a.id],nextSend=0,done=skip}
+                states[i]=s
+                if skip then skippedAbilities+=1 else lastById[a.id]=s end
+            end
+            local remaining=#states-skippedAbilities
+            local prefix=1
             local ok,err=pcall(function()
-                for i,a in ipairs(m.actions) do
-                    local fast=settings.fastUpgrades and a.kind=="Upgrade"
-                    while live() and not fast and os.clock()-start<(a.t or 0) do task.wait(.1) end
-                    if not live() then return end
-                    local mod,info=heroInfo(a)
-                    assert(mod and info,"Hero unavailable: "..tostring(a.hero))
-                    local before=a.kind=="Place" and snapshot() or nil
-                    local deadline=os.clock()+120
-                    local nextSend=0
-                    local sellTarget=nil
-                    local abilityBaseline=nil
-                    local done=false
-                    while live() and not done do
-                        if os.clock()>deadline then
-                            error("Action "..i.." timed out ("..a.kind.." "..a.hero..")")
+                while live() and remaining>0 do
+                    local now=os.clock()
+                    local elapsed=now-start
+                    local current=snapshot()
+                    local processed=0
+                    local shown=nil
+                    for _,s in ipairs(states) do
+                        if not s.done and (not s.previous or s.previous.done) then
+                            local a=s.action
+                            local due=elapsed>=(tonumber(a.t) or 0)
+                            if not due and settings.fastUpgrades and a.kind=="Upgrade"
+                                and s.index==prefix and elapsed+2>=(tonumber(a.t) or 0) then due=true end
+                            if due then
+                                local mod=modules:FindFirstChild(a.hero or "")
+                                if not mod or not mod:IsA("ModuleScript") then
+                                    error("Action "..s.index..": hero unavailable: "..tostring(a.hero))
+                                end
+                                local found,info
+                                if a.kind=="Place" then
+                                    if s.before then found,info=resolve(a,current,s.before) end
+                                else
+                                    found,info=resolve(a,current,nil)
+                                end
+                                local msg="Waiting for "..tostring(a.hero)
+                                if a.kind=="Place" then
+                                    if found then s.done=true
+                                    elseif now>=s.nextSend and processed<12 then
+                                        if not s.before then
+                                            s.before={}
+                                            for model in pairs(current) do s.before[model]=true end
+                                        end
+                                        assert(fire("TroopPlace",mod,Vector3.new(a.pos[1],a.pos[2],a.pos[3]),a.rot or 0),"Place unavailable")
+                                        processed+=1
+                                        s.firstSent=s.firstSent or now; s.nextSend=now+3
+                                        msg="Placing "..a.hero
+                                    end
+                                elseif a.kind=="Upgrade" then
+                                    msg=found and "Waiting for upgrade confirmation or mana" or msg
+                                    if found and info.level>=(a.level or 2) then s.done=true
+                                    elseif found and info.level>=1 and now>=s.nextSend and processed<12 then
+                                        assert(fire("TroopEvent","Upgrade",found),"Upgrade unavailable")
+                                        processed+=1
+                                        s.firstSent=s.firstSent or now; s.nextSend=now+3
+                                        msg="Upgrading "..a.hero
+                                    end
+                                elseif a.kind=="Sell" then
+                                    msg=found and "Waiting for sell confirmation" or msg
+                                    if s.target and not s.target.Parent then refs[a.id]=nil; s.done=true
+                                    elseif found and now>=s.nextSend and processed<12 then
+                                        s.target=found
+                                        assert(fire("TroopEvent","Sell",found),"Sell unavailable")
+                                        processed+=1
+                                        s.firstSent=s.firstSent or now; s.nextSend=now+3
+                                        msg="Selling "..a.hero
+                                    end
+                                elseif a.kind=="Ability" then
+                                    msg=found and "Waiting for ability confirmation" or msg
+                                    local tick=info and info.abilityTick
+                                    if s.baseline and type(tick)=="number" and tick>s.baseline then s.done=true
+                                    elseif found and type(tick)=="number" and now>=s.nextSend and processed<12 then
+                                        s.baseline=s.baseline or tick
+                                        assert(fire("TroopEvent","Ability",found),"Ability unavailable")
+                                        processed+=1
+                                        s.firstSent=s.firstSent or now; s.nextSend=now+3
+                                        msg="Activating "..a.hero
+                                    end
+                                else
+                                    error("Unknown action: "..tostring(a.kind))
+                                end
+                                if s.done then
+                                    remaining-=1
+                                else
+                                    s.dueSince=s.dueSince or now
+                                    if now-s.dueSince>180 then
+                                        error("Action "..s.index.." timed out: "..a.kind.." "..a.hero)
+                                    end
+                                    if not shown or s.index<shown then
+                                        shown=s.index
+                                        detail.Text="Action "..s.index.." / "..#states.."\n"..msg
+                                    end
+                                end
+                            end
                         end
-                        if sellTarget and not sellTarget.Parent then
-                            refs[a.id]=nil; done=true; break
-                        end
-                        local found=sellTarget or resolve(a,before)
-                        if a.kind=="Place" then
-                            if found then done=true
-                            else
-                                local cost=costAt(info,1,nil)
-                                if cost and mana()<cost then
-                                    progress(i,"Waiting for mana: "..math.floor(mana()).." / "..cost)
-                                elseif os.clock()>=nextSend then
-                                    progress(i,"Placing "..a.hero)
-                                    assert(fire("TroopPlace",mod,Vector3.new(a.pos[1],a.pos[2],a.pos[3]),a.rot or 0),"Place unavailable")
-                                    nextSend=os.clock()+3
-                                else progress(i,"Waiting for placement confirmation") end
-                            end
-                        elseif not found then
-                            progress(i,"Waiting for "..a.hero)
-                        elseif a.kind=="Upgrade" then
-                            local stats=found:FindFirstChild("Stats")
-                            local level=value(stats,"Level",0)
-                            if level>=(a.level or 2) then done=true
-                            elseif level<1 then progress(i,"Waiting for hero stats")
-                            else
-                                assert(not info.NoUpgrading,"Hero cannot upgrade")
-                                local cost=costAt(info,level+1,found)
-                                if cost and mana()<cost then
-                                    progress(i,"Waiting for mana: "..math.floor(mana()).." / "..cost)
-                                elseif os.clock()>=nextSend then
-                                    progress(i,"Upgrading "..a.hero.." to "..(a.level or 2))
-                                    assert(fire("TroopEvent","Upgrade",found),"Upgrade unavailable")
-                                    nextSend=os.clock()+(fast and 2 or 3)
-                                else progress(i,"Waiting for upgrade confirmation") end
-                            end
-                        elseif a.kind=="Sell" then
-                            sellTarget=found
-                            if os.clock()>=nextSend then
-                                progress(i,"Selling "..a.hero)
-                                assert(fire("TroopEvent","Sell",found),"Sell unavailable")
-                                nextSend=os.clock()+3
-                            end
-                        elseif a.kind=="Ability" then
-                            local tick=value(found:FindFirstChild("Stats"),"AbilityTick",nil)
-                            if tick==nil then
-                                progress(i,"Waiting for ability data")
-                            elseif abilityBaseline and tick>abilityBaseline then
-                                done=true
-                            elseif os.clock()>=nextSend then
-                                abilityBaseline=abilityBaseline or tick
-                                progress(i,"Activating "..a.hero.." ability")
-                                assert(fire("TroopEvent","Ability",found),"Ability unavailable")
-                                nextSend=os.clock()+3
-                            else progress(i,"Waiting for ability confirmation") end
-                        else error("Unknown action: "..tostring(a.kind)) end
-                        if not done then task.wait(fast and .05 or .2) end
                     end
-                    if not live() then return end
+                    while states[prefix] and states[prefix].done do prefix+=1 end
+                    task.wait(.15)
                 end
-                return true
+                return remaining==0
             end)
             if token==runToken then
-                local finished=ok and err==true
                 running=false
                 draw()
-                if finished then inform("Macro completed.")
-                elseif not ok then inform("Macro stopped: "..tostring(err):sub(1,95))
+                if ok and err==true then
+                    inform(skippedAbilities>0 and ("Macro completed; skipped "..skippedAbilities.." invalid abilities.") or "Macro completed.")
+                elseif not ok then
+                    local message="Macro stopped: "..tostring(err):sub(1,110)
+                    inform(message); detail.Text=message
                 else inform("Macro stopped because the match ended.") end
             end
         end)
+        return true
+    end
+    on(run.Activated,function()
+        if running then running=false; runToken+=1; inform("Macro stopped."); draw(); return end
+        startMacro(macros[selectedMacro])
     end)
     local hubQueued=false
     queueHub=function()
-        if hubQueued or type(queue_on_teleport)~="function" or type(readfile)~="function" or type(loadstring)~="function" or (settings.endMode=="Off" and not settings.autoReady) then return end
-        local hasHub,source=pcall(readfile,"TowerHub.luau")
-        if not hasHub or type(source)~="string" or source=="" then return end
+        if hubQueued or type(queue_on_teleport)~="function" or type(readfile)~="function"
+            or type(loadstring)~="function"
+            or (settings.endMode=="Off" and not settings.autoReady and not settings.alwaysRunMacro) then return end
         local ok=pcall(queue_on_teleport,[[local p=game:GetService("Players").LocalPlayer
 if game.GameId==1531130248 and p then
 local f="TowerHubSettings_"..p.UserId..".json"
 local ok,s=pcall(function() return game:GetService("HttpService"):JSONDecode(readfile(f)) end)
-if ok and type(s)=="table" and (s.endMode=="Replay" or s.endMode=="Lobby" or s.autoReady==true) then
-    local loaded,run=pcall(function() return loadstring(readfile("TowerHub.luau")) end)
+if ok and type(s)=="table" and (s.endMode=="Replay" or s.endMode=="Lobby" or s.autoReady==true or s.alwaysRunMacro==true) then
+    local loaded,run=pcall(function()
+        return loadstring(game:HttpGet("https://raw.githubusercontent.com/TowerHeroesHub/Scripts/refs/heads/main/TowerHub.luau"))
+    end)
     if loaded and type(run)=="function" then run() end
 end
 end]])
         if ok then hubQueued=true end
     end
+    on(always.Activated,function()
+        if settings.alwaysRunMacro then
+            settings.alwaysRunMacro=false; settings.pendingReplay=false
+            saveSettings(); draw(); return
+        end
+        local m=macros[selectedMacro]
+        if not m then inform("Select a saved macro first."); return end
+        settings.alwaysRunMacro=true; settings.autoMacroName=m.name
+        settings.pendingReplay=false
+        saveSettings(); queueHub(); draw()
+        inform("Always run: "..m.name)
+    end)
     on(player.OnTeleport,function(state)
         if state==Enum.TeleportState.Started then queueHub() end
     end)
     local function handleEnd()
         if settings.endMode=="Off" then return false end
+        local menu=pg:FindFirstChild("Menu")
+        local result=child(menu,"ResultScreen")
+        if result and result:IsA("GuiObject") and not result.Visible then return false end
+        local buttonName=settings.endMode=="Replay" and "Retry" or "Leave"
+        local control=child(result,buttonName)
+        if control and control:IsA("GuiButton") and not control.Active then return false end
         queueHub()
         local action=settings.endMode=="Replay" and "Retry" or "Leave"
         if fire("ResultEvent",action) then
             inform(action=="Retry" and "Replay requested." or "Lobby return requested.")
-        else inform("End-of-match control unavailable.") end
-        return true
+            return true
+        end
+        inform("End-of-match control unavailable.")
+        return false
     end
     local function prepareElevator(difficulty)
         local character=player.Character
@@ -1809,15 +2030,109 @@ end]])
         settings.autoReady=not settings.autoReady; saveSettings(); draw()
         if settings.autoReady then queueHub() end
     end)
+    -- Drop names vary between updates. Only move toward explicitly marked
+    -- material pickups in the world, never enemies or tower models.
+    local drops=setmetatable({},{__mode="k"})
+    local attempts=setmetatable({},{__mode="k"})
+    local materialNames={}
+    local dropRoots={Ignore=true,Debri=true,Debris=true,Drops=true,Pickups=true,Materials=true}
+    local function loadDropNames()
+        local ok,mod=pcall(require,child(child(RS,"ChangeModules"),"RecipeModule"))
+        if not ok or not mod then return end
+        local found,materials=pcall(function() return mod:GetAllMaterials() end)
+        if not found or type(materials)~="table" then return end
+        for _,m in pairs(materials) do
+            if type(m)=="table" and type(m.Name)=="string" then
+                materialNames[m.Name:lower():gsub("[^%w]","")]=true
+            end
+        end
+    end
+    local function considerDrop(x)
+        if not settings.autoPickupMaterials or not x then return end
+        if not (x:IsA("BasePart") or x:IsA("Model")) then return end
+        local n=x.Name:lower():gsub("[^%w]","")
+        local explicit=n=="materialdrop" or n=="materialpickup" or n=="droppedmaterial"
+            or (x:GetAttribute("Type")=="Material" and x:GetAttribute("IsPickup")==true)
+        if n=="material" and x:FindFirstChildWhichIsA("TouchTransmitter",true) then explicit=true end
+        if materialNames[n] and x:FindFirstChildWhichIsA("TouchTransmitter",true) then explicit=true end
+        if not explicit then return end
+        local ancestor=x
+        while ancestor.Parent and ancestor.Parent~=workspace do ancestor=ancestor.Parent end
+        if ancestor~=x and not dropRoots[ancestor.Name] then return end
+        if ancestor==x and x.Parent~=workspace then return end
+        local part=x:IsA("BasePart") and x or x:FindFirstChildWhichIsA("BasePart",true)
+        if part then drops[x]=part end
+    end
+    local function scanDrops()
+        if not settings.autoPickupMaterials then return end
+        loadDropNames()
+        for _,x in ipairs(workspace:GetDescendants()) do considerDrop(x) end
+    end
+    on(workspace.DescendantAdded,function(x)
+        if not settings.autoPickupMaterials then return end
+        considerDrop(x)
+        if x:IsA("TouchTransmitter") then
+            local parent=x.Parent
+            for _=1,3 do
+                if not parent or parent==workspace then break end
+                considerDrop(parent); parent=parent.Parent
+            end
+        end
+    end)
+    on(pickup.Activated,function()
+        settings.autoPickupMaterials=not settings.autoPickupMaterials
+        saveSettings(); draw()
+        if settings.autoPickupMaterials then
+            scanDrops()
+            inform("Pickup mode on. Waiting for identified material drops.")
+        else
+            table.clear(drops); inform("Material pickup mode off.")
+        end
+    end)
+    if settings.autoPickupMaterials then task.defer(scanDrops) end
+    task.spawn(function()
+        while gui.Parent do
+            if settings.autoPickupMaterials and active() then
+                for drop,part in pairs(drops) do
+                    if not drop.Parent or not part.Parent then
+                        drops[drop]=nil
+                    elseif not attempts[drop] or os.clock()-attempts[drop]>10 then
+                        local character=player.Character
+                        local root=character and character:FindFirstChild("HumanoidRootPart")
+                        local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+                        if root and root:IsA("BasePart") and humanoid and humanoid.Health>0 then
+                            attempts[drop]=os.clock()
+                            local original=character:GetPivot()
+                            local target=part.Position+Vector3.new(0,2,0)
+                            local moved=pcall(function()
+                                character:PivotTo(character:GetPivot()+(target-root.Position))
+                            end)
+                            if moved then
+                                inform("Moved to a material candidate; pickup unconfirmed.")
+                                task.wait(.7)
+                                if player.Character==character and root.Parent and humanoid.Parent
+                                    and humanoid.MoveDirection.Magnitude<.1 and (root.Position-target).Magnitude<12 then
+                                    pcall(function() character:PivotTo(original) end)
+                                end
+                            end
+                            break
+                        end
+                    end
+                end
+            end
+            task.wait(.5)
+        end
+    end)
     local lastSkipWave=nil
-    local handledEnd=false
+    local nextEndAttempt=0
+    local endObserved=false
     task.spawn(function()
         while gui.Parent do
             local currentGame=workspace:FindFirstChild("GameStuff")
             if currentGame and currentGame~=g then
                 g=currentGame
                 attemptedDifficulty=nil; elevatorCharacter=nil
-                nextElevatorAttempt=0; handledEnd=false
+                nextElevatorAttempt=0; nextEndAttempt=0; endObserved=false; matchStarted=false
             end
             local wave=value(g,"Wave",0)
             waveStatus.Text=inElevator() and "Elevator" or (complete() and "Match ended" or ("Wave "..wave))
@@ -1829,12 +2144,39 @@ end]])
             elseif phase=="recording" then
                 if active() then sample()
                 else
-                    phase="finished"; inform("Match ended. Save your recording."); draw()
+                    phase="finished"; clearWatches(); inform("Match ended. Save your recording."); draw()
                 end
             end
-            if not complete() or inElevator() then handledEnd=false end
-            if complete() and not inElevator() and wave>0 and not handledEnd and settings.endMode~="Off" then
-                handledEnd=handleEnd()
+            if phase=="finished" then clearWatches() end
+            local result=child(child(pg,"Menu"),"ResultScreen")
+            local resultVisible=result and result:IsA("GuiObject") and result.Visible
+            local ended=not inElevator() and (complete() or resultVisible==true)
+            if ended and not endObserved then
+                endObserved=true
+                if settings.alwaysRunMacro and settings.endMode~="Lobby" then
+                    settings.pendingReplay=true; saveSettings(); queueHub()
+                end
+            elseif not ended then
+                endObserved=false; nextEndAttempt=0
+            end
+            if ended and settings.endMode~="Off" and os.clock()>=nextEndAttempt then
+                nextEndAttempt=os.clock()+3
+                handleEnd()
+            end
+            if settings.alwaysRunMacro and settings.pendingReplay and active() and not ended
+                and not running and phase~="recording" and phase~="armed" then
+                local chosen=nil
+                for _,m in ipairs(macros) do if m.name==settings.autoMacroName then chosen=m; break end end
+                local currentMap=mapName()
+                local currentDifficulty=value(g,"Difficulty","")
+                if chosen and (not currentMap or currentDifficulty=="") then
+                    inform("Waiting for match details before starting the macro.")
+                elseif chosen and chosen.map==currentMap and chosen.difficulty==currentDifficulty then
+                    if startMacro(chosen) then settings.pendingReplay=false; saveSettings() end
+                else
+                    settings.pendingReplay=false; saveSettings()
+                    inform("Auto macro needs its recorded map and difficulty.")
+                end
             end
             if not inElevator() or settings.endMode~="Replay" then
                 attemptedDifficulty=nil
@@ -1952,8 +2294,10 @@ do
     local search=textbox(craftingPage,"Search recipes",14,41,310,31)
     local filter=button(craftingPage,"All",330,41,128,31,"card")
     local list=scroll(craftingPage,14,82,190,290)
-    local detail=scroll(craftingPage,215,82,243,290)
-    local status=label(craftingPage,"Published recipes only.",14,375,444,21,11,dim,false)
+    local detail=scroll(craftingPage,215,82,243,258)
+    local craftButton=button(craftingPage,"Craft selected",215,345,243,30,"accent")
+    local craftBusy=false
+    local status=label(craftingPage,"Published recipes only.",14,378,444,18,11,dim,false)
     local recipes,selected={},nil
     local mode="All"
     local recipeModule
@@ -1975,19 +2319,22 @@ do
             if found and type(quest)=="table" then title=tostring(quest.Title or reward.Name) end
             for _,variant in ipairs(reward:GetChildren()) do
                 if variant:IsA("ValueBase") and type(variant.Value)=="number" then
-                    local needed={}
+                    local needed,ingredients={},{}
                     local total=math.clamp(math.floor(variant.Value),0,30)
                     for i=1,total do
                         local name=variant:GetAttribute("Material_"..i)
-                        if type(name)=="string" then needed[name]=(needed[name] or 0)+1 end
+                        if type(name)=="string" then
+                            needed[name]=(needed[name] or 0)+1
+                            table.insert(ingredients,name)
+                        end
                     end
-                    if next(needed) then
+                    if next(needed) and #ingredients==total and total==3 then
                         local missing=0
                         for name,n in pairs(needed) do
                             local count=materialData(name)
                             missing+=math.max(0,n-count)
                         end
-                        table.insert(recipes,{title=title,id=reward.Name,needed=needed,missing=missing})
+                        table.insert(recipes,{title=title,id=reward.Name,needed=needed,ingredients=ingredients,missing=missing})
                     end
                 end
             end
@@ -1998,6 +2345,10 @@ do
         clear(detail)
         detail.CanvasSize=UDim2.new()
         detail.CanvasPosition=Vector2.zero
+        local ready=selected~=nil and selected.missing==0 and not craftBusy
+        craftButton.Text=craftBusy and "Crafting…" or (not selected and "Select a recipe" or (ready and "Craft selected" or "Materials missing"))
+        craftButton.AutoButtonColor=ready
+        skin(craftButton,"BackgroundColor3",ready and "accent" or "card")
         if not selected then label(detail,"Select a recipe",0,0,232,30,13,dim,false); return end
         label(detail,selected.title,0,0,232,25,15,ink,true)
         label(detail,selected.missing==0 and "Ready to craft" or (selected.missing.." materials missing"),
@@ -2050,6 +2401,39 @@ do
         selected=recipes[1]
         drawList(); drawDetail()
     end
+    on(craftButton.Activated,function()
+        if craftBusy or not selected or selected.missing~=0 then return end
+        local recipe=selected
+        for name,need in pairs(recipe.needed) do
+            local have=materialData(name)
+            if have<need then
+                openCrafting()
+                status.Text="Materials changed. Refreshing your recipe."
+                return
+            end
+        end
+        local remote=events:FindFirstChild("CraftItem")
+        if not remote or not remote:IsA("RemoteFunction") then
+            status.Text="Crafting is unavailable here."
+            return
+        end
+        craftBusy=true
+        drawDetail()
+        status.Text="Crafting requested…"
+        task.spawn(function()
+            local ok,result=pcall(function() return remote:InvokeServer(table.clone(recipe.ingredients)) end)
+            craftBusy=false
+            if not gui.Parent then return end
+            openCrafting()
+            if ok and result then
+                local found,reward=pcall(function() return recipeModule:GetRecipeReward(result) end)
+                local title=found and type(reward)=="table" and reward.Title or tostring(result)
+                status.Text="Craft result: "..tostring(title)
+            else
+                status.Text=ok and "Craft was not confirmed. Check the game inventory." or "Craft request failed."
+            end
+        end)
+    end)
     on(refresh.Activated,openCrafting)
     on(search:GetPropertyChangedSignal("Text"),drawList)
     on(filter.Activated,function()
@@ -2068,6 +2452,42 @@ do
     local mapChips=scroll(materialsPage,14,122,444,58)
     local results=scroll(materialsPage,14,102,444,285)
     local index,enemyCache={},{}
+    local materialAliases,materialImages={},{}
+    local function loadMaterialCatalog()
+        local ok,mod=pcall(require,RS.ChangeModules.RecipeModule)
+        if not ok or not mod then return end
+        local found,materials=pcall(function() return mod:GetAllMaterials() end)
+        if not found or type(materials)~="table" then return end
+        for _,m in pairs(materials) do
+            if type(m)=="table" and type(m.Name)=="string" and not m.Name:match("^%d+$") then
+                materialAliases[m.Name:lower()]=m.Name
+                if m.EnemyID then materialAliases[tostring(m.EnemyID):lower()]=m.Name end
+                if m.Image then
+                    local image=tostring(m.Image):match("^rbxassetid://(%d+)$") or tostring(m.Image):match("^(%d+)$")
+                    if image then
+                        materialAliases[image]=m.Name
+                        materialImages[m.Name]="rbxassetid://"..image
+                    end
+                end
+            end
+        end
+    end
+    local function materialName(raw)
+        if type(raw)~="string" and type(raw)~="number" then return nil end
+        local value=tostring(raw)
+        local key=value:match("^rbxassetid://(%d+)$") or value
+        local known=materialAliases[key:lower()]
+        if known then return known end
+        if key:match("^%d+$") or key:match("^mat_") or key=="" then return nil end
+        return value
+    end
+    local function readableName(value,fallback)
+        local name=tostring(value or "")
+        if name=="" or name:match("^%d+$") then
+            return (tostring(fallback):gsub("(%l)(%u)","%1 %2"))
+        end
+        return name
+    end
     local loaded,loading=false,false
     local renderVersion=0
     local limit=24
@@ -2173,7 +2593,13 @@ do
         if query=="" then
             status.Text="Select a material or type its name."
             for i,material in ipairs(keys) do
-                local b=button(results,material,0,(i-1)*35,432,30,"card")
+                local b=button(results,"",0,(i-1)*35,432,30,"card")
+                local image=materialImages[material]
+                if image then
+                    make("ImageLabel",{Position=UDim2.fromOffset(5,3),Size=UDim2.fromOffset(24,24),
+                        BackgroundTransparency=1,Image=image},b)
+                end
+                label(b,material,image and 36 or 10,0,380,30,13,ink,true)
                 b.Activated:Connect(function() search.Text=material end)
             end
             results.CanvasSize=UDim2.fromOffset(0,#keys*35)
@@ -2243,6 +2669,7 @@ do
         if loading then return end
         loading=true
         task.spawn(function()
+            loadMaterialCatalog()
             local maps=RS.Maps:GetChildren()
             for i,mod in ipairs(maps) do
                 if not gui.Parent then return end
@@ -2255,12 +2682,13 @@ do
                             local stats=enemyInfo(enemy)
                             if stats and type(stats.MaterialDrop)=="table" then
                                 local unique={}
-                                for _,material in pairs(stats.MaterialDrop) do
-                                    if type(material)=="string" and not unique[material] then
+                                for _,raw in pairs(stats.MaterialDrop) do
+                                    local material=materialName(raw)
+                                    if material and not unique[material] then
                                         unique[material]=true
                                         index[material]=index[material] or {}
-                                        table.insert(index[material],{map=info.Title,enemy=enemy,
-                                            title=tostring(stats.Title or stats.Name or enemy)})
+                                        table.insert(index[material],{map=readableName(info.Title,mod.Name),enemy=enemy,
+                                            title=readableName(stats.Title or stats.Name,enemy)})
                                     end
                                 end
                             end
@@ -2286,5 +2714,158 @@ gui.Destroying:Connect(function()
     for _,c in ipairs(connections) do c:Disconnect() end
 end)
 render()
-if workspace:WaitForChild("GameStuff"):FindFirstChild("InElevator") then page("Game")
+if workspace:WaitForChild("GameStuff"):FindFirstChild("InElevator") then page("Macro")
 else message("Select a deck or press + to create one") end
+]====================]}
+    }}
+}
+local bg=Color3.fromRGB(24,29,39)
+local panel=Color3.fromRGB(34,42,55)
+local card=Color3.fromRGB(46,57,73)
+local accent=Color3.fromRGB(82,143,240)
+local ink=Color3.fromRGB(237,243,253)
+local dim=Color3.fromRGB(169,184,204)
+local function make(class,props,parent)
+    local o=Instance.new(class)
+    for k,v in pairs(props) do o[k]=v end
+    o.Parent=parent
+    return o
+end
+local function round(o,r) make("UICorner",{CornerRadius=UDim.new(0,r)},o) end
+local gui=make("ScreenGui",{Name="SmurfsScriptsLauncher",ResetOnSpawn=false,IgnoreGuiInset=true},pg)
+local root=make("Frame",{Size=UDim2.fromOffset(520,400),AnchorPoint=Vector2.new(.5,.5),
+    Position=UDim2.fromScale(.5,.5),BackgroundColor3=bg,BorderSizePixel=0,Active=true},gui)
+round(root,14)
+local scale=make("UIScale",{Scale=1},root)
+local camera=workspace.CurrentCamera
+local function resize()
+    camera=workspace.CurrentCamera
+    if camera then
+        local v=camera.ViewportSize
+        scale.Scale=math.max(.2,math.min(1.35,v.X*.95/520,v.Y*.88/400))
+    end
+end
+resize()
+local function label(parent,text,x,y,w,h,size,col,bold)
+    return make("TextLabel",{BackgroundTransparency=1,Text=text,Position=UDim2.fromOffset(x,y),
+        Size=UDim2.fromOffset(w,h),TextSize=size,TextColor3=col,TextTruncate=Enum.TextTruncate.AtEnd,
+        Font=bold and Enum.Font.GothamBold or Enum.Font.Gotham,
+        TextXAlignment=Enum.TextXAlignment.Left},parent)
+end
+local function button(parent,text,x,y,w,h,col)
+    local b=make("TextButton",{Text=text,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),
+        BackgroundColor3=col or card,BorderSizePixel=0,TextColor3=ink,TextSize=13,
+        Font=Enum.Font.GothamBold},parent)
+    round(b,8)
+    return b
+end
+local header=make("Frame",{Size=UDim2.fromOffset(520,48),BackgroundTransparency=1,Active=true},root)
+label(header,"Smurfs Scripts",16,6,310,35,21,ink,true)
+local minimize=button(header,"−",422,9,40,30)
+local close=button(header,"×",470,9,34,30)
+local body=make("Frame",{Position=UDim2.fromOffset(0,48),Size=UDim2.fromOffset(520,352),
+    BackgroundTransparency=1},root)
+local back=button(body,"Back",16,8,64,28)
+back.Visible=false
+local search=make("TextBox",{Position=UDim2.fromOffset(16,8),Size=UDim2.fromOffset(488,30),
+    BackgroundColor3=panel,BorderSizePixel=0,Text="",PlaceholderText="Search games",
+    TextColor3=ink,PlaceholderColor3=dim,ClearTextOnFocus=false,TextSize=14,Font=Enum.Font.Gotham},body)
+round(search,8)
+local area=make("ScrollingFrame",{Position=UDim2.fromOffset(16,46),Size=UDim2.fromOffset(488,260),
+    BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,CanvasSize=UDim2.new()},body)
+local status=label(body,"Choose a game",16,315,488,27,12,dim,false)
+local selected=nil
+local function clear()
+    for _,o in ipairs(area:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end
+    area.CanvasPosition=Vector2.zero
+end
+local function runScript(gameEntry,scriptEntry)
+    if game.GameId~=gameEntry.universe then
+        status.Text="Join "..gameEntry.name.." before running this script."; return
+    end
+    if gameEntry.universe==994732206 and not workspace:FindFirstChild("SeaBeasts") then
+        status.Text="This script requires Blox Fruits Third Sea."; return
+    end
+    if type(loadstring)~="function" then status.Text="This executor has no loadstring."; return end
+    local fn,err=loadstring(scriptEntry.source,scriptEntry.name)
+    if not fn then status.Text="Compile failed: "..tostring(err):sub(1,75); return end
+    status.Text="Starting "..scriptEntry.name.."..."
+    body.Visible=false
+    task.spawn(function()
+        local ok,result=pcall(fn)
+        if ok then gui:Destroy()
+        elseif gui.Parent then
+            body.Visible=true
+            status.Text="Script failed: "..tostring(result):sub(1,75)
+        end
+    end)
+end
+local function draw()
+    clear()
+    back.Visible=selected~=nil
+    search.Visible=selected==nil
+    if selected then
+        back.Text="Back"
+        for i,s in ipairs(selected.scripts) do
+            local row=make("Frame",{Position=UDim2.fromOffset(0,(i-1)*58),Size=UDim2.fromOffset(480,50),
+                BackgroundColor3=panel,BorderSizePixel=0},area)
+            round(row,9)
+            label(row,s.name,12,7,310,34,15,ink,true)
+            local run=button(row,"Run",384,9,84,32,accent)
+            run.Activated:Connect(function() runScript(selected,s) end)
+        end
+        area.CanvasSize=UDim2.fromOffset(0,#selected.scripts*58)
+        status.Text=selected.name.."  •  Select a script"
+    else
+        local count=0
+        for _,g in ipairs(catalog) do
+            if g.name:lower():find(search.Text:lower(),1,true) then
+                local item=make("Frame",{Position=UDim2.fromOffset((count%2)*244,math.floor(count/2)*186),
+                    Size=UDim2.fromOffset(236,178),BackgroundColor3=panel,BorderSizePixel=0},area)
+                round(item,10)
+                local pic=make("ImageLabel",{Position=UDim2.fromOffset(8,8),Size=UDim2.fromOffset(220,122),
+                    BackgroundColor3=card,BorderSizePixel=0,ScaleType=Enum.ScaleType.Crop,
+                    Image="rbxthumb://type=GameThumbnail&id="..g.place.."&w=384&h=216"},item)
+                round(pic,7)
+                label(item,g.name,10,133,155,34,15,ink,true)
+                local open=button(item,"View",170,137,56,29,accent)
+                open.Activated:Connect(function() selected=g; draw() end)
+                count+=1
+            end
+        end
+        area.CanvasSize=UDim2.fromOffset(0,math.ceil(count/2)*186)
+        status.Text=count==0 and "No matching games." or "Choose a game"
+    end
+end
+search:GetPropertyChangedSignal("Text"):Connect(draw)
+back.Activated:Connect(function() selected=nil; draw() end)
+close.Activated:Connect(function() gui:Destroy() end)
+local minimized=false
+minimize.Activated:Connect(function()
+    minimized=not minimized
+    body.Visible=not minimized
+    root.Size=UDim2.fromOffset(520,minimized and 48 or 400)
+    minimize.Text=minimized and "+" or "−"
+end)
+local dragging,startPos,center
+header.InputBegan:Connect(function(e)
+    if e.UserInputType==Enum.UserInputType.MouseButton1 or e.UserInputType==Enum.UserInputType.Touch then
+        dragging=true; startPos=e.Position; center=root.AbsolutePosition+root.AbsoluteSize/2
+    end
+end)
+local connections={}
+table.insert(connections,UIS.InputChanged:Connect(function(e)
+    if dragging and (e.UserInputType==Enum.UserInputType.MouseMovement or e.UserInputType==Enum.UserInputType.Touch) then
+        local v=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
+        if v then
+            local p=center+Vector2.new(e.Position.X-startPos.X,e.Position.Y-startPos.Y)
+            root.Position=UDim2.fromScale(math.clamp(p.X/v.X,.08,.92),math.clamp(p.Y/v.Y,.06,.94))
+        end
+    end
+end))
+table.insert(connections,UIS.InputEnded:Connect(function(e)
+    if e.UserInputType==Enum.UserInputType.MouseButton1 or e.UserInputType==Enum.UserInputType.Touch then dragging=false end
+end))
+table.insert(connections,game:GetService("RunService").Heartbeat:Connect(resize))
+gui.Destroying:Connect(function() for _,c in ipairs(connections) do c:Disconnect() end end)
+draw()
