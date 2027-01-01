@@ -172,7 +172,7 @@ local function resize()
     local camera=workspace.CurrentCamera
     if camera then
         local v=camera.ViewportSize
-        local touch=UIS.TouchEnabled and not UIS.KeyboardEnabled
+        local touch=UIS.TouchEnabled and (not UIS.KeyboardEnabled or v.Y<600)
         local small=touch and v.X/v.Y<1.45
         local changed=small~=compact
         compact=small
@@ -442,7 +442,7 @@ on(coinChip.Activated,function() page("Shop") end)
 on(eventChip.Activated,function() page("Shop") end)
 page("Decks")
 -- The catalog includes the hub loader and the bundled standalone scripts.
-do
+;(function()
     label(scriptsPage,"Smurfs Scripts",14,8,310,28,21,ink,true)
     local requestButton=button(scriptsPage,"Request",345,8,113,28,"card")
     local search=textbox(scriptsPage,"Search games or scripts",14,42,444,31)
@@ -512,9 +512,9 @@ do
         status.Text=copied and "Link copied. Open it in your browser and submit on GitHub."
             or "Select and copy the link, then submit it on GitHub."
     end)
-end
+end)()
 
-do
+;(function()
     label(creditsPage,"Credits",14,8,430,28,21,ink,true)
     local profile=frame(creditsPage,14,49,444,200,"card")
     local avatar=make("ImageLabel",{Position=UDim2.fromOffset(12,14),Size=UDim2.fromOffset(112,112),
@@ -533,7 +533,7 @@ do
         local ok=pcall(setclipboard,"https://www.roblox.com/users/1948512051/profile")
         creditStatus.Text=ok and "Profile link copied." or "Could not copy the profile link."
     end)
-end
+end)()
 
 local function copySlots(src)
     local out={}
@@ -1009,7 +1009,7 @@ for _,m in ipairs(modules:GetChildren()) do
 end
 table.sort(towerModules,function(a,b) return a.Name:lower()<b.Name:lower() end)
 
-do
+;(function()
 label(collectionPage,"Collection",14,8,430,28,21,ink,true)
 local categories={"Tower skins","Shared","Mimics","Stickers","Profile"}
 local categoryButtons={}
@@ -1175,10 +1175,10 @@ on(collectionSearch:GetPropertyChangedSignal("Text"),function()
         if gui.Parent and v==searchVersion and collectionPage.Visible then resultIndex=1; drawCollection() end
     end)
 end)
-end
+end)()
 
 -- Player statistics use replicated ownership and progress data.
-do
+;(function()
     label(statsPage,"Player Stats",14,8,300,28,21,ink,true)
     local refresh=button(statsPage,"Refresh",365,8,93,28,"card")
     local cards={}
@@ -1293,10 +1293,10 @@ do
     end
     openStats=runStats
     on(refresh.Activated,runStats)
-end
+end)()
 
 -- Purchases use the same crate remote as the game shop. Nothing buys on launch.
-do
+;(function()
 label(shopPage,"Crates & stickers",14,8,430,28,21,ink,true)
 local shopSearch=textbox(shopPage,"Search shop",14,42,205,31)
 local shopList=scroll(shopPage,14,82,205,300)
@@ -1539,7 +1539,7 @@ on(buyButton.Activated,function()
         shopStatus.Text=reason.."  •  "..completed.." purchased"
     end)
 end)
-end
+end)()
 
 -- Match controls and local macro files.
 local function setupGameTab()
@@ -2351,7 +2351,7 @@ end]])
     draw()
 end
 setupGameTab()
-do
+;(function()
     local rewardsButton=button(mapsPage,"Compare rewards",329,8,129,28,"card")
     local panel=frame(mapsPage,0,0,472,399,"panel")
     panel.ZIndex=5
@@ -2426,8 +2426,8 @@ do
     end
     on(rewardsButton.Activated,showRewards)
     on(back.Activated,closeRewards)
-end
-do
+end)()
+;(function()
     label(craftingPage,"Crafting planner",14,8,280,28,21,ink,true)
     local refresh=button(craftingPage,"Refresh",370,8,88,28,"card")
     local search=textbox(craftingPage,"Search recipes",14,41,310,31)
@@ -2580,9 +2580,9 @@ do
         filter.Text=mode
         drawList()
     end)
-end
+end)()
 
-do
+;(function()
     label(materialsPage,"Materials",14,8,430,28,21,ink,true)
     local search=textbox(materialsPage,"Search materials, e.g. Fish",14,41,444,31)
     openMaterialSearch=function(name) search.Text=name end
@@ -2846,7 +2846,7 @@ do
             if gui.Parent then draw() end
         end)
     end
-end
+end)()
 
 on(unload.Activated,function() gui:Destroy() end)
 gui.Destroying:Connect(function()
